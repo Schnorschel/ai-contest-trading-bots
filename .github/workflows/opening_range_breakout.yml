@@ -1,0 +1,71 @@
+# Opening range breakout bot (SPY) in its own Alpaca paper account.
+# GitHub's cron is in UTC, so every New York time has two lines: one for summer time (EDT) and one for winter
+# time (EST). Both fire; the script does nothing on the one for the other season (CRON_ZONES in the script).
+# The day run starts at 09:17 so that a late start by GitHub still catches 10:00. It ends about 10:01 on days that
+# do not qualify, at 11:00 when no breakout comes, and at 12:00 after a trade.
+# The safety run at 12:23 closes anything the day run left open (a stop order at Alpaca guards the trade anyway).
+name: Opening range breakout bot
+
+on:
+  schedule:
+    - cron: "17 13 * * 1-5"   # 09:17 EDT day run
+    - cron: "17 14 * * 1-5"   # 09:17 EST day run
+    - cron: "23 16 * * 1-5"   # 12:23 EDT safety run
+    - cron: "23 17 * * 1-5"   # 12:23 EST safety run
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "check = account and data check; day = the day run (only 9:00-11:00 New York); dry-run = day run without orders; safety = close anything open"
+        type: choice
+        options: [check, day, dry-run, safety]
+        default: check
+
+permissions:
+  contents: write
+
+concurrency:
+  group: opening-range-breakout
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 210
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Run the bot
+        env:
+          ALPACA_OPN_RNG_BRKOUT_API_KEY: ${{ secrets.ALPACA_OPN_RNG_BRKOUT_API_KEY }}
+          ALPACA_OPN_RNG_BRKOUT_SECRET_KEY: ${{ secrets.ALPACA_OPN_RNG_BRKOUT_SECRET_KEY }}
+          CRON: ${{ github.event.schedule }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          case "$CRON" in
+            "23 16 * * 1-5"|"23 17 * * 1-5") ACTION=safety ;;
+            "") ;;
+            *) ACTION=day ;;
+          esac
+          case "$ACTION" in
+            check)   python opening_range_breakout.py --check ;;
+            dry-run) python opening_range_breakout.py --dry-run ;;
+            safety)  python opening_range_breakout.py --safety ;;
+            *)       python opening_range_breakout.py ;;
+          esac
+      - name: Commit the logs
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add logs
+          if git diff --cached --quiet; then echo "no log changes"; exit 0; fi
+          git commit -m "Opening range breakout log $(TZ=America/New_York date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3 4 5; do
+            git pull --rebase && git push && exit 0
+            sleep $((i * 5))
+          done
+          exit 1

@@ -1,0 +1,62 @@
+# Three moving averages bot (QQQ) in its own Alpaca paper account.
+# GitHub's cron is in UTC, so every New York time has two lines: one for summer time (EDT) and one for winter
+# time (EST). Both fire; the script does nothing on the one for the other season (CRON_ZONES in the script).
+name: Three moving averages bot
+
+on:
+  schedule:
+    - cron: "13 23 * * 1-5"   # 19:13 EDT evening run
+    - cron: "13 0 * * 2-6"    # 19:13 EST evening run (00:13 UTC is the next day)
+    - cron: "37 12 * * 1-5"   # 08:37 EDT morning catch-up
+    - cron: "37 13 * * 1-5"   # 08:37 EST morning catch-up
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "auto = order if inside a run window; report = print the signal only; dry-run = no order, no log"
+        type: choice
+        options: [auto, report, dry-run]
+        default: auto
+
+permissions:
+  contents: write
+
+concurrency:
+  group: three-moving-averages
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Run the bot
+        env:
+          ALPACA_3_MOV_AVGS_API_KEY: ${{ secrets.ALPACA_3_MOV_AVGS_API_KEY }}
+          ALPACA_3_MOV_AVGS_SECRET_KEY: ${{ secrets.ALPACA_3_MOV_AVGS_SECRET_KEY }}
+          CRON: ${{ github.event.schedule }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          case "$MODE" in
+            report)  python three_moving_averages.py --report ;;
+            dry-run) python three_moving_averages.py --dry-run ;;
+            *)       python three_moving_averages.py ;;
+          esac
+      - name: Commit the logs
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add logs
+          if git diff --cached --quiet; then echo "no log changes"; exit 0; fi
+          git commit -m "Three moving averages log $(TZ=America/New_York date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3 4 5; do
+            git pull --rebase && git push && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
