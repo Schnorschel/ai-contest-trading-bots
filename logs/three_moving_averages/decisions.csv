@@ -1,0 +1,2 @@
+run_time_ny,run,signal_date,open_date,data_feed,close,sma50,sma150,sma200,thirds,equity,held_shares,target_shares,order_side,order_qty,client_order_id,status,note
+2026-12-07 22:09:57,evening,2026-12-07,2026-12-08,sip,644.16,696.29,709.225,685.404,0,10000.00,0,0,,0,,no change,
