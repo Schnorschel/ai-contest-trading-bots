@@ -72,6 +72,30 @@ def target_shares(thirds, equity, close):
     return int(math.floor(thirds / len(WINDOWS) * equity / close + 1e-9))
 
 
+def average_names(windows):
+    """(50, 200) -> '50- and 200-day averages'; (150,) -> '150-day average'."""
+    w = [str(x) for x in windows]
+    if len(w) == 1:
+        return f"{w[0]}-day average"
+    return "-, ".join(w[:-1]) + f"- and {w[-1]}-day averages"
+
+
+def decision_note(close, smas, thirds, target, held, side, qty):
+    """Why the run did what it did, in words, for the note column of decisions.csv."""
+    above = [w for w in WINDOWS if close > smas[w]]
+    below = [w for w in WINDOWS if w not in above]
+    if not below:
+        where = "above all three averages"
+    elif not above:
+        where = "below all three averages"
+    else:
+        where = f"above the {average_names(above)} but below the {average_names(below)}"
+    values = ", ".join(f"{w}-day {smas[w]:.2f}" for w in WINDOWS)
+    result = "no order" if qty == 0 else f"{side} {qty} placed"
+    return (f"{result}: {SYMBOL} closed at {close:.2f}, {where} ({values}), so the target is {thirds} of 3 thirds"
+            f" = {target} shares; the account holds {held}")
+
+
 def which_run(t):
     """'evening' after 19:00, 'morning' from 06:00 to 09:27, otherwise None (no order can be sent)."""
     hm = (t.hour, t.minute)
@@ -222,7 +246,8 @@ def main(argv=None):
     row = {"run_time_ny": t, "run": run, "signal_date": signal_day, "open_date": open_day, "data_feed": feed,
            "close": close, "sma50": round(smas[50], 4), "sma150": round(smas[150], 4),
            "sma200": round(smas[200], 4), "thirds": thirds, "equity": equity, "held_shares": held,
-           "target_shares": target, "order_side": side, "order_qty": qty}
+           "target_shares": target, "order_side": side, "order_qty": qty,
+           "note": decision_note(close, smas, thirds, target, held_whole, side, qty)}
 
     if run == "report":
         say("report only (outside the order windows or --report): no order")
@@ -248,7 +273,8 @@ def main(argv=None):
         append_csv(DECISIONS, {**row, "client_order_id": cid, "status": "submitted"}, DECISION_FIELDS)
     except AlpacaError as e:
         say(f"order refused: {e}")
-        append_csv(DECISIONS, {**row, "client_order_id": cid, "status": "refused", "note": str(e)[:200]},
+        note = row["note"].replace(" placed:", " not placed:", 1) + f"; Alpaca refused the order: {str(e)[:200]}"
+        append_csv(DECISIONS, {**row, "client_order_id": cid, "status": "refused", "note": note},
                    DECISION_FIELDS)
         return 1
     return 0

@@ -111,6 +111,48 @@ def is_eligible(rng, median):
                 and median is not None and rng["activity"] >= median)
 
 
+# ---- notes for days.csv: why the day ended as it did ---------------------------------------------------------
+
+def filter_note(rng, median):
+    """Every filter the opening range failed, with its numbers."""
+    w, close, body = rng["width"], rng["close"], rng["body"]
+    minimum = MIN_SPREADS * close * SPREAD_FRACTION
+    failed = []
+    if w <= 0:
+        failed.append("the range has no width")
+    elif w < minimum:
+        failed.append(f"the range {w:.2f} is smaller than the minimum of {minimum:.2f} (20 spreads)")
+    if abs(body) < 0.5 * w:
+        failed.append(f"the body {body:+.2f} is less than half the range {w:.2f} ({0.5 * w:.2f})")
+    if median is not None and rng["activity"] < median:
+        failed.append(f"the range was {100 * rng['activity']:.3f}% of the price, below the 20-day median of "
+                      f"{100 * median:.3f}%")
+    return "no trade: " + "; ".join(failed)
+
+
+def break_words(rng, close):
+    """'above the range high 391.69' or 'below the range low 389.77' for a close outside the range."""
+    return f"above the range high {rng['high']:.2f}" if close > rng["high"] else         f"below the range low {rng['low']:.2f}"
+
+
+def body_word(rng):
+    return "up" if rng["body"] > 0 else "down"
+
+
+def against_body_note(rng, bar_ny, close):
+    return (f"no trade: the first close outside the range ({bar_ny} bar, {close:.2f}) was "
+            f"{break_words(rng, close)}, but the body was {body_word(rng)} ({rng['body']:+.2f})")
+
+
+def no_break_note(rng):
+    return f"no trade: no 5-minute close above {rng['high']:.2f} or below {rng['low']:.2f} by 11:00"
+
+
+def traded_note(side, shares, bar_ny, close, rng, stop, exit_reason, result):
+    return (f"traded {side} {shares} {SYMBOL}: the {bar_ny} bar closed at {close:.2f}, {break_words(rng, close)}, "
+            f"after {'an up' if rng['body'] > 0 else 'a down'} body; stop {stop:.2f}; {exit_reason} exit, result {result} USD")
+
+
 def first_breakout(bars_after, rng):
     """The first bar after the range that closes outside it and closes by 11:00 (bar start <= 10:55).
     bars_after: bars starting at or after the range's end, oldest first. Returns that row, or None.
@@ -308,7 +350,7 @@ def run_day(api, args, t, cal):
     if median is None:
         return log_day("no trade", f"only {len(history)} earlier days with a range; 20 needed")
     if not eligible:
-        return log_day("no trade", "the filters were not met")
+        return log_day("no trade", filter_note(rng, median))
 
     # Watch each 5-minute bar from 10:00 until the one ending at 11:00.
     bar_end = range_end_ny + pd.Timedelta(minutes=5)
@@ -327,16 +369,16 @@ def run_day(api, args, t, cal):
             plan = plan_trade(rng, brk["close"], float(acct["equity"]), float(acct["buying_power"]))
             if plan is None:
                 day["side"] = "long" if brk["close"] > rng["high"] else "short"
-                return log_day("no trade", "the first break went against the body's direction")
+                return log_day("no trade", against_body_note(rng, day["breakout_bar_ny"], float(brk["close"])))
             day["side"] = "long" if plan["side"] > 0 else "short"
-            return enter_and_manage(api, args, day, log_day, plan, brk, float(acct["equity"]), exit_ny)
+            return enter_and_manage(api, args, day, log_day, plan, brk, float(acct["equity"]), exit_ny, rng)
         if not ok and now_ny() > bar_end + pd.Timedelta(minutes=2):
             say(f"the bar ending {bar_end:%H:%M} did not arrive; carrying on")
         bar_end += pd.Timedelta(minutes=5)
-    return log_day("no trade", "no 5-minute close outside the range by 11:00")
+    return log_day("no trade", no_break_note(rng))
 
 
-def enter_and_manage(api, args, day, log_day, plan, brk, equity, exit_ny):
+def enter_and_manage(api, args, day, log_day, plan, brk, equity, exit_ny, rng):
     today = day["date"]
     side = "buy" if plan["side"] > 0 else "sell"
     stop = stop_price_for_order(plan["side"], plan["stop"])
@@ -390,7 +432,8 @@ def enter_and_manage(api, args, day, log_day, plan, brk, equity, exit_ny):
         trade.update({"result_usd": round(result, 2), "result_pct_of_equity": round(100 * result / equity, 3)})
     append_csv(TRADES, trade, TRADE_FIELDS)
     say(f"trade closed: {trade.get('exit_reason')} at {trade.get('exit_fill')}, result {trade.get('result_usd')}")
-    return log_day("traded", f"{trade.get('exit_reason')} exit, result {trade.get('result_usd')} USD")
+    return log_day("traded", traded_note(day["side"], plan["shares"], day["breakout_bar_ny"], float(brk["close"]),
+                                         rng, stop, trade.get("exit_reason"), trade.get("result_usd")))
 
 
 def check(api, t):

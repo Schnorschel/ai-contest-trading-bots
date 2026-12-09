@@ -301,6 +301,38 @@ def test_second_day_run_on_the_same_day_does_nothing():
         assert len(run_main_at(10, 1, tmp, ["--dry-run"])) == 1 and len(day_rows(tmp)) == 1
 
 
+# ---- the reason notes in the logs ----------------------------------------------------------------------------
+
+def test_three_moving_averages_decision_notes():
+    smas = {50: 694.554, 150: 709.012, 200: 685.646}
+    assert tma.decision_note(649.73, smas, 0, 0, 0, "", 0) == (
+        "no order: QQQ closed at 649.73, below all three averages (50-day 694.55, 150-day 709.01, 200-day 685.65),"
+        " so the target is 0 of 3 thirds = 0 shares; the account holds 0")
+    assert tma.decision_note(700.10, smas, 2, 10, 5, "buy", 5).startswith(
+        "buy 5 placed: QQQ closed at 700.10, above the 50- and 200-day averages but below the 150-day average (")
+    assert "above all three averages" in tma.decision_note(720.0, smas, 3, 13, 13, "", 0)
+    assert "above the 200-day average but below the 50- and 150-day averages" in         tma.decision_note(690.0, smas, 1, 4, 10, "sell", 6)
+
+
+def test_opening_range_breakout_notes():
+    rng = {"high": 391.69, "low": 389.77, "close": 391.0, "body": -0.83, "width": 1.92, "activity": 0.00341}
+    assert orb.against_body_note(rng, "10:15", 391.80) == (
+        "no trade: the first close outside the range (10:15 bar, 391.80) was above the range high 391.69, but the"
+        " body was down (-0.83)")
+    assert "after an up body" in orb.traded_note("long", 3, "10:05", 392.0, {**rng, "body": 0.9}, 389.77, "12:00", 5.1)
+    assert orb.no_break_note(rng) == "no trade: no 5-minute close above 391.69 or below 389.77 by 11:00"
+    assert orb.traded_note("short", 12, "10:20", 389.50, rng, 391.71, "stop", -26.4) == (
+        "traded short 12 SPY: the 10:20 bar closed at 389.50, below the range low 389.77, after a down body;"
+        " stop 391.71; stop exit, result -26.4 USD")
+    # Two filters failed: a small body and a quiet day.
+    quiet = {**rng, "body": 0.40, "width": 0.87, "activity": 0.00223}
+    assert orb.filter_note(quiet, 0.003114) == (
+        "no trade: the body +0.40 is less than half the range 0.87 (0.43); the range was 0.223% of the price,"
+        " below the 20-day median of 0.311%")
+    assert orb.filter_note({**rng, "width": 0.3, "body": 0.3}, 0.001).startswith(
+        "no trade: the range 0.30 is smaller than the minimum of 0.47 (20 spreads)")
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in list(globals().items()):
