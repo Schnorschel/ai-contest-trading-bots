@@ -39,7 +39,7 @@ import numpy as np
 import pandas as pd
 
 from alpaca_paper import AlpacaError, AlpacaPaper
-from common import LOGS, NY, append_csv, cron_matches_season, now_ny, say
+from common import LOGS, NY, append_csv, cron_matches_season, now_ny, read_csv, say
 
 SYMBOL = "SPY"
 PREFIX = "orb"
@@ -249,6 +249,12 @@ def wait_for_bar(api, open_utc, bar_start_utc, tries=8):
 
 # ---- one day --------------------------------------------------------------------------------------------------
 
+def logged_today(today):
+    """True when days.csv already has a row for today: a second day run (for example a manual start plus a late
+    GitHub schedule) must not run the day again."""
+    return any(r.get("date") == today.isoformat() for r in read_csv(DAYS))
+
+
 def run_day(api, args, t, cal):
     today = t.date()
     day = {"date": today, "run_start_ny": t, "data_feed": FEED}
@@ -443,7 +449,16 @@ def main(argv=None):
         else:
             say("safety run: nothing open")
         return 0
-    if t.hour < 9 or (t.hour, t.minute) >= (11, 0):
+    if not args.dry_run and logged_today(t.date()):
+        say(f"the day run already ran today ({t.date()} is in days.csv): nothing to do")
+        return 0
+    if (t.hour, t.minute) >= (11, 0):
+        say("the day run only starts between 9:00 and 11:00 New York time")
+        if not args.dry_run:
+            append_csv(DAYS, {"date": t.date(), "run_start_ny": t, "data_feed": FEED, "outcome": "not run",
+                              "note": "the run started after 11:00, too late to trade"}, DAY_FIELDS)
+        return 0
+    if t.hour < 9:
         say("the day run only starts between 9:00 and 11:00 New York time")
         return 0
     run_day(api, args, t, cal)

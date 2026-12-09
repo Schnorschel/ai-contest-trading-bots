@@ -6,6 +6,7 @@ Run:  python tests/test_units.py      (or: pytest tests)
 import os
 import re
 import sys
+import tempfile
 from datetime import datetime
 
 import numpy as np
@@ -18,7 +19,7 @@ sys.path.insert(0, ROOT)
 import alpaca_paper  # noqa: E402
 import opening_range_breakout as orb  # noqa: E402
 import three_moving_averages as tma  # noqa: E402
-from common import NY, cron_matches_season  # noqa: E402
+from common import NY, append_csv, cron_matches_season, read_csv  # noqa: E402
 
 
 def raises(exc, fn, *a, **k):
@@ -240,6 +241,64 @@ def test_short_stop_has_the_spread_offset_and_rounds_up():
     assert abs(p["stop"] - (101.4 + 99.7 * orb.SPREAD_FRACTION)) < 1e-9
     assert orb.stop_price_for_order(-1, p["stop"]) == 101.41
     assert orb.stop_price_for_order(1, 99.806) == 99.80
+
+
+# ---- the day run's start: late runs leave a row, a second run on the same day does nothing -------------------
+
+class StartApi:
+    account_number = "PA1TEST"
+
+    def calendar_day(self, day):
+        return {"date": day, "open": "09:30", "close": "16:00"}
+
+
+def run_main_at(hour, minute, tmp, argv=()):
+    """orb.main() at a fake New York time on a trading day, with run_day replaced; returns the run_day calls."""
+    calls = []
+    saved = orb.now_ny, orb.AlpacaPaper, orb.run_day, orb.DAYS, os.environ.get("CRON")
+    orb.now_ny = lambda: datetime(2026, 12, 8, hour, minute, tzinfo=NY)
+    orb.AlpacaPaper = lambda *a: StartApi()
+    orb.run_day = lambda api, args, t, cal: calls.append(t)
+    orb.DAYS = os.path.join(tmp, "days.csv")
+    os.environ["CRON"] = ""
+    try:
+        assert orb.main(list(argv)) == 0
+    finally:
+        orb.now_ny, orb.AlpacaPaper, orb.run_day, orb.DAYS, cron = saved
+        if cron is None:
+            os.environ.pop("CRON", None)
+        else:
+            os.environ["CRON"] = cron
+    return calls
+
+
+def day_rows(tmp):
+    return read_csv(os.path.join(tmp, "days.csv"))
+
+
+def test_late_day_run_leaves_one_not_run_row():
+    with tempfile.TemporaryDirectory() as tmp:
+        assert run_main_at(22, 30, tmp) == []
+        rows = day_rows(tmp)
+        assert [(r["date"], r["outcome"], r["run_start_ny"]) for r in rows] ==             [("2026-12-08", "not run", "2026-12-08 22:30:00")]
+        assert run_main_at(23, 5, tmp) == [] and len(day_rows(tmp)) == 1
+
+
+def test_early_day_run_leaves_no_row():
+    with tempfile.TemporaryDirectory() as tmp:
+        assert run_main_at(8, 40, tmp) == [] and day_rows(tmp) == []
+        assert len(run_main_at(9, 17, tmp)) == 1
+
+
+def test_second_day_run_on_the_same_day_does_nothing():
+    with tempfile.TemporaryDirectory() as tmp:
+        assert len(run_main_at(9, 17, tmp)) == 1
+        orb_days = os.path.join(tmp, "days.csv")
+        append_csv(orb_days, {"date": datetime(2026, 12, 8).date(), "outcome": "no trade"}, orb.DAY_FIELDS)
+        assert run_main_at(10, 1, tmp) == []
+        assert run_main_at(13, 0, tmp) == [] and len(day_rows(tmp)) == 1
+        # A dry run is not stopped by the log and writes nothing.
+        assert len(run_main_at(10, 1, tmp, ["--dry-run"])) == 1 and len(day_rows(tmp)) == 1
 
 
 if __name__ == "__main__":
