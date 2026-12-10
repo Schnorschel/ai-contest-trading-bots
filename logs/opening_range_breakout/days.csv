@@ -1,0 +1,2 @@
+date,run_start_ny,data_feed,range_high,range_low,range_close,body,range_pct,median_pct_prev20,history_days,eligible,breakout_bar_ny,breakout_close,side,outcome,note
+2026-12-10,2026-12-10 09:17:23,iex,725.58,717.93,721.89,3.83,1.0597,0.6386,20,True,10:10,717.79,short,no trade,"no trade: the first close outside the range (10:10 bar, 717.79) was below the range low 717.93, but the body was up (+3.83)"
