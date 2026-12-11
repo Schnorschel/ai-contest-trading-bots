@@ -2,3 +2,4 @@ run_time_ny,run,signal_date,open_date,data_feed,close,sma50,sma150,sma200,thirds
 2026-12-07 22:09:57,evening,2026-12-07,2026-12-08,sip,644.16,696.29,709.225,685.404,0,10000.00,0,0,,0,,no change,
 2026-12-08 19:18:18,evening,2026-12-08,2026-12-09,sip,649.73,694.554,709.012,685.646,0,10000.00,0,0,,0,,no change,
 2026-12-09 19:13:25,evening,2026-12-09,2026-12-10,sip,653.69,692.869,708.732,685.875,0,10000.00,0,0,,0,,no change,"no order: QQQ closed at 653.69, below all three averages (50-day 692.87, 150-day 708.73, 200-day 685.88), so the target is 0 of 3 thirds = 0 shares; the account holds 0"
+2026-12-10 19:13:30,evening,2026-12-10,2026-12-11,sip,632.6,690.726,708.316,685.955,0,10000.00,0,0,,0,,no change,"no order: QQQ closed at 632.60, below all three averages (50-day 690.73, 150-day 708.32, 200-day 685.95), so the target is 0 of 3 thirds = 0 shares; the account holds 0"
