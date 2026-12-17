@@ -1,0 +1,2 @@
+date,side,shares,breakout_close,stop,size_pct_wanted,shares_wanted,capped_by,equity_before,entry_order_id,entry_time_ny,entry_fill,exit_reason,exit_time_ny,exit_fill,result_usd,result_pct_of_equity
+2026-12-17,long,28,711.14,704.89,282.54,39.73,leverage cap,10000.00,orb-2026-12-17-buy-28,10:05:10,711.06,12:00,12:00:08,715.384,121.06,1.211
