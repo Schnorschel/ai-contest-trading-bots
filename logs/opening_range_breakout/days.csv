@@ -7,3 +7,4 @@ date,run_start_ny,data_feed,range_high,range_low,range_close,body,range_pct,medi
 2026-12-17,2026-12-17 09:17:24,iex,711.02,704.89,710.9,6.01,0.8623,0.6418,20,True,10:00,711.14,long,traded,"traded long 28 SPY: the 10:00 bar closed at 711.14, above the range high 711.02, after an up body; stop 704.89; 12:00 exit, result 121.06 USD"
 2026-12-18,2026-12-18 09:17:30,iex,719.65,714.71,718.13,1.24,0.6879,0.6418,20,False,,,,no trade,no trade: the body +1.24 is less than half the range 4.94 (2.47)
 2026-12-21,2026-12-21 09:17:27,iex,733.41,729.32,729.675,-1.785,0.5605,0.6815,20,False,,,,no trade,"no trade: the body -1.79 is less than half the range 4.09 (2.04); the range was 0.561% of the price, below the 20-day median of 0.682%"
+2026-12-22,2026-12-22 09:17:32,iex,728.86,726.58,727.17,-1.69,0.3135,0.6418,20,False,,,,no trade,"no trade: the range was 0.314% of the price, below the 20-day median of 0.642%"
