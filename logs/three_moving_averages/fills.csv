@@ -1,0 +1,2 @@
+open_date,client_order_id,side,qty,filled_qty,fill_price,official_open,cost_per_share,cost_usd,order_status,checked_ny
+2026-12-22,3ma-2026-12-22-buy-4,buy,4,0,,670.2,,,expired,2026-12-22 19:13:26
