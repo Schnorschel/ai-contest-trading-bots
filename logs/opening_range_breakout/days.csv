@@ -12,3 +12,4 @@ date,run_start_ny,data_feed,range_high,range_low,range_close,body,range_pct,medi
 2026-12-24,2026-12-24 09:17:27,iex,739.05,736.31,738.785,2.12,0.3709,0.6059,20,False,,,,no trade,"no trade: the range was 0.371% of the price, below the 20-day median of 0.606%"
 2026-12-28,2026-12-28 09:17:27,iex,737.3,734.79,735.95,-0.615,0.3411,0.5911,20,False,,,,no trade,"no trade: the body -0.62 is less than half the range 2.51 (1.25); the range was 0.341% of the price, below the 20-day median of 0.591%"
 2026-12-29,2026-12-29 09:17:23,iex,738.63,737.57,738.35,0.71,0.1436,0.5723,20,False,,,,no trade,"no trade: the range was 0.144% of the price, below the 20-day median of 0.572%"
+2026-12-30,2026-12-30 09:17:24,iex,736.925,735.82,736.18,-0.21,0.1501,0.5723,20,False,,,,no trade,"no trade: the body -0.21 is less than half the range 1.10 (0.55); the range was 0.150% of the price, below the 20-day median of 0.572%"
